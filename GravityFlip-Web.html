@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gravity Flip — Crank Edition</title>
+<style>
+  html,body{margin:0;height:100%;background:#0c0c0c;color:#eee;font-family:monospace;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px}
+  canvas{width:min(96vw,720px);image-rendering:pixelated;border-radius:12px;border:2px solid #333;touch-action:none;background:#1a1a1a}
+  p{opacity:.7;font-size:13px;margin:0;text-align:center}
+</style>
+</head>
+<body>
+  <canvas id="gf" width="800" height="480"></canvas>
+  <p>Drag the CRANK dial to flip gravity · Arrow Up/Down or Space also flip · grab B to smash through grumps</p>
+<script>
+const cv=document.getElementById('gf'),ctx=cv.getContext('2d');
+const W=400,H=240,FLOOR=H,CEIL=0,PX=70,PW=22,PH=22,GRAV=1.1,MAXV=12;
+const DCX=352,DCY=186,DR=26;
+ctx.setTransform(2,0,0,2,0,0);
+let state='title',py,pvy,gravDown,speed,score,coins,best=0,obstacles,pickups,coinList,stars,breaker,nextGap,crankAngle=180,dragging=false;
+function reset(){py=FLOOR-PH;pvy=0;gravDown=true;speed=3;score=0;coins=0;breaker=0;nextGap=70;obstacles=[];pickups=[];coinList=[];stars=[];for(let i=0;i<42;i++)stars.push({x:Math.random()*W,y:Math.random()*H,s:Math.random()<.5?2:1});}
+function spawnChunk(){const x0=W+20,side=Math.random()<.5?'floor':'ceil',w=20+(Math.random()*16|0),h=46+(Math.random()*54|0);obstacles.push({x:x0,w,h,side,dead:false,shat:0});if(Math.random()<.7){const cy=side==='floor'?44+Math.random()*26:H-44-Math.random()*26;coinList.push({x:x0+w/2,y:cy,got:false});}if(Math.random()<.12)pickups.push({x:x0+120,y:H/2+(Math.random()*60-30),got:false});}
+function cull(t){for(let i=t.length-1;i>=0;i--){const o=t[i],r=o.w?o.x+o.w:o.x+12;if(r<-12)t.splice(i,1);}}
+function ptL(ev){const r=cv.getBoundingClientRect();return{x:(ev.clientX-r.left)/r.width*W,y:(ev.clientY-r.top)/r.height*H};}
+function updateCrank(ev){const p=ptL(ev),dx=p.x-DCX,dy=p.y-DCY;let a=Math.atan2(dx,-dy)*180/Math.PI;if(a<0)a+=360;crankAngle=a;if(gravDown){if(a<70||a>290)gravDown=false;}else{if(a>110&&a<250)gravDown=true;}}
+cv.addEventListener('pointerdown',ev=>{cv.setPointerCapture(ev.pointerId);dragging=true;if(state!=='play'){reset();state='play';}else updateCrank(ev);});
+cv.addEventListener('pointermove',ev=>{if(dragging&&state==='play')updateCrank(ev);});
+cv.addEventListener('pointerup',()=>{dragging=false;});
+addEventListener('keydown',e=>{if(e.key==='ArrowUp')gravDown=false;else if(e.key==='ArrowDown')gravDown=true;else if(e.code==='Space'){e.preventDefault();if(state==='play')gravDown=!gravDown;else{reset();state='play';}}else if(e.key==='Enter'&&state!=='play'){reset();state='play';}});
+function step(){if(state!=='play')return;const dir=gravDown?1:-1;pvy+=GRAV*dir;if(pvy>MAXV)pvy=MAXV;if(pvy<-MAXV)pvy=-MAXV;py+=pvy;if(py+PH>=FLOOR){py=FLOOR-PH;pvy=0;}if(py<=CEIL){py=CEIL;pvy=0;}speed+=0.0015;score+=speed*0.1;for(const s of stars){s.x-=speed*(s.s===2?0.6:0.3);if(s.x<0){s.x=W;s.y=Math.random()*H;}}for(const o of obstacles)o.x-=speed;for(const c of coinList)c.x-=speed;for(const p of pickups)p.x-=speed;nextGap-=speed;if(nextGap<=0){spawnChunk();nextGap=120+Math.random()*70;}if(breaker>0)breaker--;for(const o of obstacles){if(!o.dead){const oy=o.side==='floor'?FLOOR-o.h:CEIL;if(PX<o.x+o.w&&PX+PW>o.x&&py<oy+o.h&&py+PH>oy){if(breaker>0){o.dead=true;o.shat=11;score+=25;}else{state='over';best=Math.max(best,Math.floor(score));}}}else if(o.shat>0){o.shat--;if(o.shat<=0)o.x=-999;}}for(const c of coinList){if(!c.got&&Math.abs(PX+PW/2-c.x)<12&&Math.abs(py+PH/2-c.y)<14){c.got=true;coins++;score+=10;}}for(const p of pickups){if(!p.got&&Math.abs(PX+PW/2-p.x)<16&&Math.abs(py+PH/2-p.y)<18){p.got=true;breaker=150;}}cull(obstacles);cull(coinList);cull(pickups);}
+function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+function drawGrump(x,oy,w,h,side){ctx.fillStyle='#1a1a1a';ctx.fillRect(x,oy,w,h);ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(x+1,oy+1,w-2,h-2);ctx.save();ctx.beginPath();ctx.rect(x,oy,w,h);ctx.clip();ctx.strokeStyle='rgba(255,255,255,.32)';ctx.lineWidth=1;for(let i=-h;i<w;i+=6){ctx.beginPath();ctx.moveTo(x+i,oy);ctx.lineTo(x+i+h,oy+h);ctx.stroke();}ctx.restore();const fy=side==='floor'?oy+8:oy+h-22;ctx.fillStyle='#fff';ctx.fillRect(x+5,fy+2,3,3);ctx.fillRect(x+w-8,fy+2,3,3);ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(x+3,fy);ctx.lineTo(x+9,fy+3);ctx.stroke();ctx.beginPath();ctx.moveTo(x+w-3,fy);ctx.lineTo(x+w-9,fy+3);ctx.stroke();ctx.beginPath();ctx.moveTo(x+5,fy+12);ctx.lineTo(x+w-5,fy+9);ctx.stroke();}
+function drawPlayer(){if(breaker>0){ctx.strokeStyle='#fff';ctx.lineWidth=1;ctx.beginPath();ctx.arc(PX+PW/2,py+PH/2,16+(breaker%8),0,7);ctx.stroke();}ctx.fillStyle='#fff';rr(PX,py,PW,PH,5);ctx.fill();ctx.fillStyle='#1a1a1a';ctx.fillRect(PX+6,py+7,3,4);ctx.fillRect(PX+PW-9,py+7,3,4);ctx.strokeStyle='#1a1a1a';ctx.lineWidth=2;if(breaker>0){ctx.beginPath();ctx.arc(PX+PW/2,py+15,3,0,7);ctx.stroke();}else{ctx.beginPath();ctx.moveTo(PX+6,py+15);ctx.lineTo(PX+PW-6,py+15);ctx.stroke();}}
+function drawCrank(){const a=crankAngle*Math.PI/180;ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(DCX,DCY,DR,0,7);ctx.stroke();const hx=DCX+Math.sin(a)*DR,hy=DCY-Math.cos(a)*DR;ctx.beginPath();ctx.moveTo(DCX,DCY);ctx.lineTo(hx,hy);ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(hx,hy,4,0,7);ctx.fill();ctx.fillStyle='rgba(255,255,255,.7)';ctx.font='9px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('CRANK',DCX,DCY+DR+10);ctx.fillText(gravDown?'gravity v':'gravity ^',DCX,DCY-DR-8);}
+function drawHUD(){ctx.fillStyle='#fff';ctx.font='10px monospace';ctx.textBaseline='top';ctx.textAlign='left';ctx.fillText('SCORE '+Math.floor(score),6,8);ctx.textAlign='right';ctx.fillText('COINS '+coins,W-6,8);if(breaker>0){ctx.textAlign='center';ctx.fillText('BREAKER! '+Math.ceil(breaker/30)+'s',W/2,8);}}
+function drawTitle(){ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 22px monospace';ctx.fillText('GRAVITY FLIP',W/2,52);ctx.font='11px monospace';ctx.fillText('Crank Edition',W/2,72);ctx.fillText('Drag the CRANK dial to flip gravity',W/2,118);ctx.fillText('(or Arrow Up / Down, Space)',W/2,136);ctx.fillText('Grab  B  = smash through the grumps',W/2,156);ctx.font='bold 12px monospace';ctx.fillText('Click / Space to start',W/2,192);drawCrank();}
+function drawOver(){ctx.fillStyle='rgba(10,10,10,.8)';ctx.fillRect(100,74,200,92);ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.strokeRect(100,74,200,92);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 16px monospace';ctx.fillText('GAME OVER',W/2,92);ctx.font='11px monospace';ctx.fillText('Score '+Math.floor(score),W/2,114);ctx.fillText('Best  '+Math.floor(best),W/2,130);ctx.fillText('Click / Space to retry',W/2,150);}
+function draw(){ctx.fillStyle='#1a1a1a';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';for(const s of stars)ctx.fillRect(s.x|0,s.y|0,s.s,s.s);if(state==='title'){drawTitle();return;}ctx.fillStyle='#fff';ctx.fillRect(0,H-3,W,3);ctx.fillRect(0,0,W,3);for(const o of obstacles){const oy=o.side==='floor'?FLOOR-o.h:CEIL;if(o.dead){if(o.shat>0){ctx.fillStyle='#fff';const cx=o.x+o.w/2,cy=oy+o.h/2,r=(12-o.shat)*3;for(let k=0;k<6;k++){const ang=k*Math.PI/3;ctx.fillRect(cx+Math.cos(ang)*r,cy+Math.sin(ang)*r,3,3);}}}else drawGrump(o.x,oy,o.w,o.h,o.side);}ctx.strokeStyle='#fff';ctx.lineWidth=1;for(const c of coinList){if(!c.got){ctx.beginPath();ctx.arc(c.x,c.y,6,0,7);ctx.stroke();ctx.fillStyle='#fff';ctx.fillRect(c.x-1,c.y-3,2,6);}}for(const p of pickups){if(!p.got){ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(p.x,p.y-11);ctx.lineTo(p.x+11,p.y);ctx.lineTo(p.x,p.y+11);ctx.lineTo(p.x-11,p.y);ctx.closePath();ctx.fill();ctx.fillStyle='#1a1a1a';ctx.font='bold 12px monospace';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('B',p.x,p.y);}}drawPlayer();drawCrank();drawHUD();if(state==='over')drawOver();}
+let last=performance.now(),acc=0;
+function frame(now){requestAnimationFrame(frame);acc+=(now-last)/1000;last=now;let n=0;while(acc>=1/30&&n<4){step();acc-=1/30;n++;}draw();}
+reset();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+name=Gravity Flip
+author=Nikolai
+description=Crank the world to flip gravity, dodge the grumps, and smash through them with the Breaker power-up.
+bundleID=com.nikolai.gravityflip.playdate
+version=1.0
+buildNumber=1

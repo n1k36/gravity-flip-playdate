@@ -1,0 +1,31 @@
+name: Build Playdate PDX
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download Playdate SDK
+        run: |
+          curl -L -o pdsdk.tar.gz "https://download.panic.com/playdate_sdk/Linux/PlaydateSDK-latest.tar.gz"
+          mkdir -p "$HOME/pdsdk"
+          tar -xzf pdsdk.tar.gz -C "$HOME/pdsdk" --strip-components=1
+          echo "PLAYDATE_SDK_PATH=$HOME/pdsdk" >> "$GITHUB_ENV"
+
+      - name: Compile .pdx
+        run: |
+          "$HOME/pdsdk/bin/pdc" Source "GravityFlip.pdx"
+          zip -r "GravityFlip.pdx.zip" "GravityFlip.pdx"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: GravityFlip-pdx
+          path: GravityFlip.pdx.zip
